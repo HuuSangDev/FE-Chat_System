@@ -1,0 +1,106 @@
+import type { Message, MessageStatus, Reaction } from './message.types';
+import type { UserStatus } from './user.types';
+import type { CallType } from './call.types';
+
+export type SocketEventType =
+  | 'MESSAGE_NEW'
+  | 'MESSAGE_STATUS'
+  | 'MESSAGE_EDITED'
+  | 'MESSAGE_RECALLED'
+  | 'REACTION_UPDATED'
+  | 'TYPING'
+  | 'PRESENCE_CHANGED'
+  | 'UNREAD_UPDATED'
+  | 'CALL_INCOMING'
+  | 'CALL_ACCEPTED'
+  | 'CALL_REJECTED'
+  | 'CALL_ENDED';
+
+export interface BaseSocketPayload {
+  timestamp: string;
+}
+
+export interface MessageNewEvent extends BaseSocketPayload {
+  type: 'MESSAGE_NEW';
+  conversationId: string;
+  message: Message;
+}
+
+export interface MessageStatusEvent extends BaseSocketPayload {
+  type: 'MESSAGE_STATUS';
+  conversationId: string;
+  messageId: string;
+  clientMsgId?: string;
+  status: MessageStatus;
+  userId: string;
+}
+
+export interface MessageEditedEvent extends BaseSocketPayload {
+  type: 'MESSAGE_EDITED';
+  conversationId: string;
+  messageId: string;
+  content: string;
+  updatedAt: string;
+}
+
+export interface MessageRecalledEvent extends BaseSocketPayload {
+  type: 'MESSAGE_RECALLED';
+  conversationId: string;
+  messageId: string;
+}
+
+export interface ReactionUpdatedEvent extends BaseSocketPayload {
+  type: 'REACTION_UPDATED';
+  conversationId: string;
+  messageId: string;
+  reactions: Reaction[];
+}
+
+export interface TypingEvent extends BaseSocketPayload {
+  type: 'TYPING';
+  conversationId: string;
+  userId: string;
+  userName: string;
+  isTyping: boolean;
+}
+
+export interface PresenceChangedEvent extends BaseSocketPayload {
+  type: 'PRESENCE_CHANGED';
+  userId: string;
+  status: UserStatus;
+  lastActiveAt: string;
+}
+
+export interface UnreadUpdatedEvent extends BaseSocketPayload {
+  type: 'UNREAD_UPDATED';
+  conversationId: string;
+  unreadCount: number;
+}
+
+export interface CallIncomingEvent extends BaseSocketPayload {
+  type: 'CALL_INCOMING';
+  callId: string;
+  callerId: string;
+  callerName: string;
+  callerAvatar?: string;
+  callType: CallType;
+  conversationId?: string;
+}
+
+export interface CallEndedEvent extends BaseSocketPayload {
+  type: 'CALL_ENDED';
+  callId: string;
+  reason: 'rejected' | 'hungup' | 'busy' | 'timeout';
+}
+
+export type SocketEvent =
+  | MessageNewEvent
+  | MessageStatusEvent
+  | MessageEditedEvent
+  | MessageRecalledEvent
+  | ReactionUpdatedEvent
+  | TypingEvent
+  | PresenceChangedEvent
+  | UnreadUpdatedEvent
+  | CallIncomingEvent
+  | CallEndedEvent;

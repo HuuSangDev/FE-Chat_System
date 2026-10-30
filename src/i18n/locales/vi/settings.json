@@ -1,0 +1,18 @@
+{
+  "title": "Cài đặt hệ thống",
+  "profile": "Hồ sơ cá nhân",
+  "appearance": "Giao diện",
+  "language": "Ngôn ngữ",
+  "notifications": "Thông báo",
+  "themeLight": "Sáng",
+  "themeDark": "Tối",
+  "themeSystem": "Theo hệ thống",
+  "changePassword": "Đổi mật khẩu",
+  "currentPassword": "Mật khẩu hiện tại",
+  "newPassword": "Mật khẩu mới",
+  "confirmNewPassword": "Xác nhận mật khẩu mới",
+  "logout": "Đăng xuất",
+  "logoutConfirm": "Bạn có chắc chắn muốn đăng xuất không?",
+  "saveSuccess": "Lưu cài đặt thành công!",
+  "updateProfileSuccess": "Cập nhật hồ sơ thành công!"
+}

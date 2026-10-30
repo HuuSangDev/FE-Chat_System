@@ -1,0 +1,18 @@
+{
+  "title": "Settings",
+  "profile": "User Profile",
+  "appearance": "Appearance",
+  "language": "Language",
+  "notifications": "Notifications",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "themeSystem": "System",
+  "changePassword": "Change Password",
+  "currentPassword": "Current Password",
+  "newPassword": "New Password",
+  "confirmNewPassword": "Confirm New Password",
+  "logout": "Log Out",
+  "logoutConfirm": "Are you sure you want to log out?",
+  "saveSuccess": "Settings saved successfully!",
+  "updateProfileSuccess": "Profile updated successfully!"
+}

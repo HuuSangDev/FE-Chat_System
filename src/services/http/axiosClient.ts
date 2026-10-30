@@ -1,0 +1,106 @@
+import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
+import { ENV } from '../../lib/constants';
+import { tokenStorage } from '../storage/tokenStorage';
+import type { ApiResponse, AuthTokens } from '../../types/api.types';
+
+export const axiosClient = axios.create({
+  baseURL: ENV.API_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  timeout: 15000,
+});
+
+// Request Interceptor: Inject Bearer Token
+axiosClient.interceptors.request.use(
+  (config: InternalAxiosRequestConfig) => {
+    const token = tokenStorage.getAccessToken();
+    if (token && config.headers) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error),
+);
+
+// Response Interceptor: 401 Queue and Refresh Token
+let isRefreshing = false;
+let failedQueue: Array<{
+  resolve: (value?: unknown) => void;
+  reject: (reason?: unknown) => void;
+  config: AxiosRequestConfig;
+}> = [];
+
+const processQueue = (error: unknown, token: string | null = null) => {
+  failedQueue.forEach((promise) => {
+    if (error) {
+      promise.reject(error);
+    } else {
+      if (token && promise.config.headers) {
+        promise.config.headers.Authorization = `Bearer ${token}`;
+      }
+      promise.resolve(axiosClient(promise.config));
+    }
+  });
+  failedQueue = [];
+};
+
+axiosClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
+
+    // Check if error is 401 and request has not been retried yet
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      if (originalRequest.url?.includes('/auth/refresh') || originalRequest.url?.includes('/auth/login')) {
+        return Promise.reject(error);
+      }
+
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject, config: originalRequest });
+        });
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
+      const refreshToken = tokenStorage.getRefreshToken();
+      if (!refreshToken) {
+        tokenStorage.clearTokens();
+        processQueue(error, null);
+        isRefreshing = false;
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+        return Promise.reject(error);
+      }
+
+      try {
+        const { data } = await axios.post<ApiResponse<AuthTokens>>(
+          `${ENV.API_URL}/auth/refresh`,
+          { refreshToken },
+        );
+
+        const newAccessToken = data.data.accessToken;
+        tokenStorage.setAccessToken(newAccessToken);
+        if (data.data.refreshToken) {
+          tokenStorage.setRefreshToken(data.data.refreshToken);
+        }
+
+        if (originalRequest.headers) {
+          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+        }
+        processQueue(null, newAccessToken);
+        return axiosClient(originalRequest);
+      } catch (refreshError) {
+        processQueue(refreshError, null);
+        tokenStorage.clearTokens();
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+        return Promise.reject(refreshError);
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
+    return Promise.reject(error);
+  },
+);

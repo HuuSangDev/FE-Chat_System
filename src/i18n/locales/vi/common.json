@@ -1,0 +1,26 @@
+{
+  "search": "Tìm kiếm...",
+  "cancel": "Hủy",
+  "save": "Lưu thay đổi",
+  "delete": "Xóa",
+  "confirm": "Xác nhận",
+  "close": "Đóng",
+  "loading": "Đang tải...",
+  "retry": "Thử lại",
+  "error": "Đã có lỗi xảy ra",
+  "networkError": "Lỗi kết nối mạng, vui lòng kiểm tra lại",
+  "noData": "Không có dữ liệu",
+  "tabs": {
+    "chats": "Tin nhắn",
+    "calls": "Cuộc gọi",
+    "users": "Danh bạ",
+    "groups": "Nhóm",
+    "settings": "Cài đặt"
+  },
+  "status": {
+    "online": "Trực tuyến",
+    "offline": "Ngoại tuyến",
+    "away": "Vắng mặt",
+    "busy": "Bận"
+  }
+}

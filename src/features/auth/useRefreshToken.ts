@@ -1,0 +1,18 @@
+import { useMutation } from '@tanstack/react-query';
+import { authApi } from './auth.api';
+import { useAuthStore } from '../../stores/authStore';
+
+export function useRefreshToken() {
+  const setAccessToken = useAuthStore((s) => s.setAccessToken);
+  const logout = useAuthStore((s) => s.logout);
+
+  return useMutation({
+    mutationFn: (refreshToken: string) => authApi.refreshToken(refreshToken),
+    onSuccess: (tokens) => {
+      setAccessToken(tokens.accessToken);
+    },
+    onError: () => {
+      logout();
+    },
+  });
+}

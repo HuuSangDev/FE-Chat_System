@@ -1,0 +1,26 @@
+{
+  "search": "Search...",
+  "cancel": "Cancel",
+  "save": "Save changes",
+  "delete": "Delete",
+  "confirm": "Confirm",
+  "close": "Close",
+  "loading": "Loading...",
+  "retry": "Retry",
+  "error": "An error occurred",
+  "networkError": "Network error, please check your connection",
+  "noData": "No data available",
+  "tabs": {
+    "chats": "Chats",
+    "calls": "Calls",
+    "users": "Users",
+    "groups": "Groups",
+    "settings": "Settings"
+  },
+  "status": {
+    "online": "Online",
+    "offline": "Offline",
+    "away": "Away",
+    "busy": "Busy"
+  }
+}
