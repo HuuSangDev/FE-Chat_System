@@ -2,6 +2,8 @@ import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
+import { ArrowLeft } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { Input, Button, Avatar } from '../../components/ui';
 import { AppShell } from '../../components/layout/AppShell';
 import { useAuthStore } from '../../stores/authStore';
@@ -10,6 +12,7 @@ import { updateProfileSchema, type UpdateProfileFormData } from '../../schemas/p
 
 export const ProfilePage: React.FC = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const { updateProfile, isUpdating } = useProfile();
 
@@ -33,7 +36,16 @@ export const ProfilePage: React.FC = () => {
   return (
     <AppShell>
       <div className="flex h-full w-full flex-col bg-white dark:bg-slate-900 overflow-y-auto">
-        <header className="flex h-16 items-center border-b border-slate-200 px-6 dark:border-slate-800">
+        <header className="flex h-16 items-center gap-3 border-b border-slate-200 px-6 dark:border-slate-800">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => navigate('/settings')}
+            className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+            title="Quay lại cài đặt"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
           <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
             Hồ sơ cá nhân
           </h2>

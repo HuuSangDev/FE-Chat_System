@@ -1,12 +1,14 @@
 export interface ApiResponse<T> {
-  success: boolean;
+  code?: number;
   message?: string;
+  result?: T;
   data: T;
-  timestamp: string;
+  success?: boolean;
+  timestamp?: string;
 }
 
 export interface ApiError {
-  code: string;
+  code: string | number;
   message: string;
   fieldErrors?: Record<string, string>;
   status: number;

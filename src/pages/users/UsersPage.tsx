@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { AppShell } from '../../components/layout/AppShell';
 import { UserListItem } from '../../components/user/UserListItem';
 import { UserSearchInput } from '../../components/user/UserSearchInput';
 import { LoadingSkeleton } from '../../components/common/LoadingSkeleton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { useUserSearch } from '../../features/users/useUserSearch';
+import { useCreateConversation } from '../../features/conversations/useCreateConversation';
 import type { User } from '../../types/user.types';
 
 export const UsersPage: React.FC = () => {
   const [query, setQuery] = useState('');
-  const navigate = useNavigate();
   const { data: users, isLoading } = useUserSearch(query || 'a'); // Default search character to show some users
+  const { startDirectChat } = useCreateConversation();
 
   const handleStartChat = (user: User) => {
-    navigate(`/chats/new?userId=${user.id}`);
+    startDirectChat(user.id);
   };
 
   return (

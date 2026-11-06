@@ -1,6 +1,7 @@
 import type { Message, MessageStatus, Reaction } from './message.types';
 import type { UserStatus } from './user.types';
 import type { CallType } from './call.types';
+import type { ConversationDetailResponse, DeleteConversationResponse } from './conversation.types';
 
 export type SocketEventType =
   | 'MESSAGE_NEW'
@@ -11,6 +12,8 @@ export type SocketEventType =
   | 'TYPING'
   | 'PRESENCE_CHANGED'
   | 'UNREAD_UPDATED'
+  | 'CONVERSATION_UPDATED'
+  | 'CONVERSATION_DISBANDED'
   | 'CALL_INCOMING'
   | 'CALL_ACCEPTED'
   | 'CALL_REJECTED'
@@ -77,6 +80,18 @@ export interface UnreadUpdatedEvent extends BaseSocketPayload {
   unreadCount: number;
 }
 
+export interface ConversationUpdatedEvent extends BaseSocketPayload {
+  type: 'CONVERSATION_UPDATED';
+  conversationId: string;
+  detail: ConversationDetailResponse;
+}
+
+export interface ConversationDisbandedEvent extends BaseSocketPayload {
+  type: 'CONVERSATION_DISBANDED';
+  conversationId: string;
+  payload: DeleteConversationResponse;
+}
+
 export interface CallIncomingEvent extends BaseSocketPayload {
   type: 'CALL_INCOMING';
   callId: string;
@@ -102,5 +117,7 @@ export type SocketEvent =
   | TypingEvent
   | PresenceChangedEvent
   | UnreadUpdatedEvent
+  | ConversationUpdatedEvent
+  | ConversationDisbandedEvent
   | CallIncomingEvent
   | CallEndedEvent;

@@ -1,14 +1,13 @@
 import { StompAdapter } from './StompAdapter';
 import type { ISocketClient, SocketConnectionStatus, SocketEventHandler } from './socket.types';
 import type { SocketEvent, SocketEventType } from '../../types/socket.types';
-import { CHAT_CONFIG } from '../../lib/constants';
+import { useSocketStore } from '../../stores/socketStore';
+import { tokenStorage } from '../storage/tokenStorage';
 
 class SocketClientService implements ISocketClient {
   private adapter: StompAdapter;
   private status: SocketConnectionStatus = 'disconnected';
   private token: string | null = null;
-  private reconnectAttempts = 0;
-  private reconnectTimer: number | null = null;
   private offlineQueue: Array<{ destination: string; body: unknown }> = [];
   private listeners = new Map<SocketEventType, Set<SocketEventHandler<SocketEvent>>>();
   private statusListeners = new Set<(status: SocketConnectionStatus) => void>();
@@ -17,25 +16,40 @@ class SocketClientService implements ISocketClient {
     this.adapter = new StompAdapter();
   }
 
-  connect(token: string): void {
-    if (!token) return;
-    this.token = token;
+  connect(token?: string): void {
+    const activeToken = token || this.token || tokenStorage.getAccessToken();
+    if (!activeToken) {
+      console.warn('[SocketClient] Cannot connect: missing access token');
+      return;
+    }
+
+    // 1. Chống lặp kết nối: Nếu đã kết nối với cùng 1 token thì bỏ qua
+    if (this.status === 'connected' && this.token === activeToken && this.adapter.isConnected()) {
+      return;
+    }
+
+    // 2. Chống lặp khi đang trong tiến trình handshake kết nối
+    if (this.status === 'connecting' && this.token === activeToken) {
+      return;
+    }
+
+    this.token = activeToken;
     this.setStatus('connecting');
 
     this.adapter.init(
-      token,
+      activeToken,
       () => {
         this.setStatus('connected');
-        this.reconnectAttempts = 0;
         this.flushOfflineQueue();
       },
       () => {
+        // Chỉ chuyển trạng thái khi không phải disconnect chủ động
         if (this.status !== 'disconnected') {
-          this.handleReconnect();
+          this.setStatus('reconnecting');
         }
       },
-      (_error) => {
-        this.handleReconnect();
+      (error) => {
+        console.error('[SocketClient] STOMP transport error:', error);
       },
       (event: SocketEvent) => {
         this.dispatch(event);
@@ -43,43 +57,10 @@ class SocketClientService implements ISocketClient {
     );
   }
 
-  private handleReconnect(): void {
-    if (this.reconnectAttempts >= CHAT_CONFIG.MAX_RECONNECT_ATTEMPTS) {
-      this.setStatus('error');
-      return;
-    }
-
-    this.setStatus('reconnecting');
-    this.reconnectAttempts++;
-
-    // Exponential Backoff with Jitter: base * 2^attempts + random jitter
-    const exponential = Math.min(
-      CHAT_CONFIG.RECONNECT_BASE_DELAY_MS * Math.pow(1.5, this.reconnectAttempts),
-      CHAT_CONFIG.RECONNECT_MAX_DELAY_MS,
-    );
-    const jitter = Math.random() * 500;
-    const delay = exponential + jitter;
-
-    if (this.reconnectTimer) {
-      window.clearTimeout(this.reconnectTimer);
-    }
-
-    this.reconnectTimer = window.setTimeout(() => {
-      if (this.token) {
-        this.connect(this.token);
-      }
-    }, delay);
-  }
-
   disconnect(): void {
-    if (this.reconnectTimer) {
-      window.clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-    this.adapter.disconnect();
     this.setStatus('disconnected');
     this.token = null;
-    this.reconnectAttempts = 0;
+    this.adapter.disconnect();
   }
 
   subscribe<T extends SocketEvent>(type: SocketEventType, handler: SocketEventHandler<T>): () => void {
@@ -131,7 +112,7 @@ class SocketClientService implements ISocketClient {
         try {
           handler(event);
         } catch (e) {
-          console.error(`Error in socket listener for ${event.type}:`, e);
+          console.error(`[SocketClient] Error in socket listener for ${event.type}:`, e);
         }
       });
     }
@@ -148,6 +129,7 @@ class SocketClientService implements ISocketClient {
   private setStatus(status: SocketConnectionStatus): void {
     this.status = status;
     this.statusListeners.forEach((listener) => listener(status));
+    useSocketStore.getState().setStatus(status);
   }
 
   getStatus(): SocketConnectionStatus {

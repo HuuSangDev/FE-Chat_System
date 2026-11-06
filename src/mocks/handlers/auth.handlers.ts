@@ -17,9 +17,10 @@ export const mockCurrentUser: User = {
 
 export const authHandlers = [
   http.post(`${ENV.API_URL}/auth/login`, async ({ request }) => {
-    const body = (await request.json()) as { email?: string; password?: string };
+    const body = (await request.json()) as { email?: string; username?: string; password?: string };
+    const emailOrUser = body.email || body.username || '';
 
-    if (body.email === 'error@chatsystem.com') {
+    if (emailOrUser === 'error@chatsystem.com') {
       return HttpResponse.json<ApiResponse<null>>(
         {
           success: false,
@@ -41,7 +42,7 @@ export const authHandlers = [
         },
         user: {
           ...mockCurrentUser,
-          email: body.email || mockCurrentUser.email,
+          email: emailOrUser || mockCurrentUser.email,
         },
       },
       timestamp: new Date().toISOString(),
@@ -82,6 +83,25 @@ export const authHandlers = [
     const response: ApiResponse<UserProfile> = {
       success: true,
       data: {
+        ...mockCurrentUser,
+        themePreference: 'light',
+        languagePreference: 'vi',
+      },
+      timestamp: new Date().toISOString(),
+    };
+    return HttpResponse.json(response);
+  }),
+
+  http.get(`${ENV.API_URL}/users/my-info`, () => {
+    const response: ApiResponse<UserProfile> = {
+      code: 1000,
+      success: true,
+      data: {
+        ...mockCurrentUser,
+        themePreference: 'light',
+        languagePreference: 'vi',
+      },
+      result: {
         ...mockCurrentUser,
         themePreference: 'light',
         languagePreference: 'vi',

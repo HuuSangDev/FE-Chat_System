@@ -1,32 +1,41 @@
 import React from 'react';
-import { useParams } from 'react-router-dom';
 import { ChatHeader } from '../../components/chat/chat-header/ChatHeader';
 import { MessageList } from '../../components/chat/message-list/MessageList';
 import { Composer } from '../../components/chat/composer/Composer';
-import { useMessages } from '../../features/messages/useMessages';
-import { useConversations } from '../../features/conversations/useConversations';
+import { useChatPageHooks } from './useChatPageHooks';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { LoadingSkeleton } from '../../components/common/LoadingSkeleton';
+import { Loader2 } from 'lucide-react';
 
 export const ConversationRoute: React.FC = () => {
-  const { conversationId = '' } = useParams<{ conversationId: string }>();
-
-  const { data: conversations } = useConversations();
-  const activeConversation = conversations?.find((c) => c.id === conversationId);
-
   const {
+    conversationId,
+    isNew,
+    isStartingChat,
+    activeConversation,
     messages,
-    isLoading,
+    isLoadingMessages,
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
-  } = useMessages(conversationId);
+  } = useChatPageHooks();
 
   useDocumentTitle(activeConversation?.title ?? 'Đang trò chuyện');
 
-  if (!activeConversation && isLoading) {
+  // Đang khởi tạo cuộc trò chuyện mới từ user contact
+  if (isNew && isStartingChat) {
     return (
-      <div className="flex h-full w-full flex-col p-4">
+      <div className="flex h-full w-full flex-col items-center justify-center p-6 bg-white dark:bg-slate-950 text-slate-500">
+        <Loader2 className="h-8 w-8 animate-spin text-primary-600 mb-2" />
+        <p className="text-sm font-medium">Đang thiết lập cuộc trò chuyện...</p>
+      </div>
+    );
+  }
+
+  // Đang tải tin nhắn ban đầu
+  if (!activeConversation && isLoadingMessages) {
+    return (
+      <div className="flex h-full w-full flex-col p-4 bg-white dark:bg-slate-950">
         <LoadingSkeleton count={5} type="message" />
       </div>
     );
@@ -42,7 +51,7 @@ export const ConversationRoute: React.FC = () => {
 
       <MessageList
         messages={messages}
-        isLoading={isLoading}
+        isLoading={isLoadingMessages}
         hasMore={hasNextPage}
         onLoadMore={() => void fetchNextPage()}
         isLoadingMore={isFetchingNextPage}

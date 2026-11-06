@@ -17,6 +17,7 @@ import type {
 
 export function useMessages(conversationId: string) {
   const queryClient = useQueryClient();
+  const isValidConv = !!conversationId && conversationId !== 'new';
 
   const query = useInfiniteQuery({
     queryKey: queryKeys.messages.infinite(conversationId),
@@ -27,18 +28,18 @@ export function useMessages(conversationId: string) {
       }),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.nextCursor : undefined),
-    enabled: !!conversationId,
+    enabled: isValidConv,
   });
 
   // Subscribe to conversation topic via STOMP
   useEffect(() => {
-    if (!conversationId) return;
+    if (!isValidConv) return;
     const unsub = socketClient.subscribeConversation(conversationId);
     void conversationsApi.markAsRead(conversationId);
     return () => {
       unsub();
     };
-  }, [conversationId]);
+  }, [conversationId, isValidConv]);
 
   // Socket: Realtime MESSAGE_NEW
   useSocketEvent<MessageNewEvent>('MESSAGE_NEW', (event) => {

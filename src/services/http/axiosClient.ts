@@ -1,7 +1,8 @@
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 import { ENV } from '../../lib/constants';
 import { tokenStorage } from '../storage/tokenStorage';
-import type { ApiResponse, AuthTokens } from '../../types/api.types';
+import type { ApiResponse } from '../../types/api.types';
+import type { AuthenticationResponse } from '../../types/auth.types';
 
 export const axiosClient = axios.create({
   baseURL: ENV.API_URL,
@@ -9,6 +10,7 @@ export const axiosClient = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 15000,
+  withCredentials: true,
 });
 
 // Request Interceptor: Inject Bearer Token
@@ -66,24 +68,25 @@ axiosClient.interceptors.response.use(
       isRefreshing = true;
 
       const refreshToken = tokenStorage.getRefreshToken();
-      if (!refreshToken) {
-        tokenStorage.clearTokens();
-        processQueue(error, null);
-        isRefreshing = false;
-        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
-        return Promise.reject(error);
-      }
 
       try {
-        const { data } = await axios.post<ApiResponse<AuthTokens>>(
+        const { data } = await axios.post<ApiResponse<AuthenticationResponse>>(
           `${ENV.API_URL}/auth/refresh`,
-          { refreshToken },
+          { refreshToken: refreshToken || '' },
+          { withCredentials: true },
         );
 
-        const newAccessToken = data.data.accessToken;
+        const authResult = data.result || (data as unknown as { data: AuthenticationResponse }).data;
+        if (!authResult?.accessToken) {
+          throw new Error('Refresh token did not return accessToken');
+        }
+
+        const newAccessToken = authResult.accessToken;
+        const newRefreshToken = authResult.refreshToken;
+
         tokenStorage.setAccessToken(newAccessToken);
-        if (data.data.refreshToken) {
-          tokenStorage.setRefreshToken(data.data.refreshToken);
+        if (newRefreshToken) {
+          tokenStorage.setRefreshToken(newRefreshToken);
         }
 
         if (originalRequest.headers) {

@@ -53,7 +53,6 @@ export const LoginPage: React.FC = () => {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
             label={t('auth.email', 'Địa chỉ Email')}
-            type="email"
             placeholder="you@example.com"
             leftIcon={<Mail className="h-4 w-4" />}
             error={getErrorMessage(errors.email?.message)}

@@ -126,7 +126,12 @@ export const Composer: React.FC<ComposerProps> = ({ conversationId }) => {
     });
   };
 
-  const isSendDisabled = (!content.trim() && pendingAttachments.length === 0) || isSending || isUploading;
+  const isSendDisabled =
+    (!content.trim() && pendingAttachments.length === 0) ||
+    isSending ||
+    isUploading ||
+    !conversationId ||
+    conversationId === 'new';
 
   return (
     <div className="flex flex-col border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 shrink-0">

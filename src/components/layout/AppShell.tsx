@@ -21,7 +21,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, activeConversation
       <Sidebar />
 
       {/* Zone 2: Main Content (Active Chat / Tab View) */}
-      <main className="flex flex-1 flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+      <main className="flex flex-1 flex-col overflow-hidden bg-white dark:bg-slate-950">
         {children}
       </main>
 

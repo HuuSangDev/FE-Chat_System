@@ -40,39 +40,42 @@ export const SettingsPage: React.FC = () => {
             </h3>
             <div className="grid grid-cols-3 gap-3">
               <button
+                type="button"
                 onClick={() => setTheme('light')}
-                className={`flex flex-col items-center justify-center p-4 rounded-xl border transition-all ${
+                className={`flex flex-col items-center justify-center p-4 rounded-xl border transition-all cursor-pointer ${
                   theme === 'light'
-                    ? 'border-primary-500 bg-primary-50/50 text-primary-700 dark:bg-primary-950/40'
-                    : 'border-slate-200 hover:border-slate-300 dark:border-slate-800'
+                    ? 'border-primary-500 bg-primary-50/70 text-primary-700 ring-2 ring-primary-500/20 font-semibold shadow-xs dark:bg-primary-950/40 dark:text-primary-300'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`}
               >
                 <Sun className="h-5 w-5 mb-2" />
-                <span className="text-xs font-medium">{t('settings.themeLight', 'Sáng')}</span>
+                <span className="text-xs">{t('settings.themeLight', 'Sáng')}</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => setTheme('dark')}
-                className={`flex flex-col items-center justify-center p-4 rounded-xl border transition-all ${
+                className={`flex flex-col items-center justify-center p-4 rounded-xl border transition-all cursor-pointer ${
                   theme === 'dark'
-                    ? 'border-primary-500 bg-primary-50/50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300'
-                    : 'border-slate-200 hover:border-slate-300 dark:border-slate-800'
+                    ? 'border-primary-500 bg-primary-50/70 text-primary-700 ring-2 ring-primary-500/20 font-semibold shadow-xs dark:bg-primary-950/40 dark:text-primary-300'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`}
               >
                 <Moon className="h-5 w-5 mb-2" />
-                <span className="text-xs font-medium">{t('settings.themeDark', 'Tối')}</span>
+                <span className="text-xs">{t('settings.themeDark', 'Tối')}</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => setTheme('system')}
-                className={`flex flex-col items-center justify-center p-4 rounded-xl border transition-all ${
+                className={`flex flex-col items-center justify-center p-4 rounded-xl border transition-all cursor-pointer ${
                   theme === 'system'
-                    ? 'border-primary-500 bg-primary-50/50 text-primary-700 dark:bg-primary-950/40'
-                    : 'border-slate-200 hover:border-slate-300 dark:border-slate-800'
+                    ? 'border-primary-500 bg-primary-50/70 text-primary-700 ring-2 ring-primary-500/20 font-semibold shadow-xs dark:bg-primary-950/40 dark:text-primary-300'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`}
               >
                 <Laptop className="h-5 w-5 mb-2" />
-                <span className="text-xs font-medium">{t('settings.themeSystem', 'Hệ thống')}</span>
+                <span className="text-xs">{t('settings.themeSystem', 'Hệ thống')}</span>
               </button>
             </div>
           </div>

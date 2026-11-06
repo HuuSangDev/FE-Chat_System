@@ -3,7 +3,7 @@ import type { ApiError } from '../../types/api.types';
 
 export function normalizeError(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
-    const axiosError = error as AxiosError<{ message?: string; code?: string; fieldErrors?: Record<string, string> }>;
+    const axiosError = error as AxiosError<{ message?: string; code?: string | number; fieldErrors?: Record<string, string> }>;
     const data = axiosError.response?.data;
 
     return {

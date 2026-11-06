@@ -48,6 +48,7 @@ export interface Message {
   status: MessageStatus;
   createdAt: string;
   updatedAt?: string;
+  seq?: number;
   isEdited?: boolean;
   isRecalled?: boolean;
   attachments?: Attachment[];
@@ -69,4 +70,82 @@ export interface SendMessagePayload {
   parentMessageId?: string;
   attachments?: Omit<Attachment, 'id'>[];
   mentions?: string[];
+}
+
+// ==========================================
+// Backend DTOs (Spring Boot Matching)
+// ==========================================
+export type BackendMessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT' | 'CALL';
+
+export interface MessageResponse {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  clientMsgId: string;
+  seq: number;
+  type: BackendMessageType | string;
+  content: string;
+  replyTo?: string | null;
+  edited: boolean;
+  deleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MessageListResponse {
+  items: MessageResponse[];
+  nextCursor?: string | null;
+  hasNext: boolean;
+}
+
+export interface DeleteMessageResponse {
+  messageId: string;
+  conversationId: string;
+  scope: string;
+  deleted: boolean;
+  deletedAt: string;
+}
+
+export interface SendMessageRequest {
+  clientMsgId: string;
+  type: BackendMessageType;
+  content: string;
+  replyTo?: string;
+}
+
+export interface UpdateMessageRequest {
+  content: string;
+}
+
+// ==========================================
+// Mapper: MessageResponse -> Message
+// ==========================================
+export function mapMessageResponseToMessage(res: MessageResponse): Message {
+  const isDeleted = Boolean(res.deleted);
+  const typeStr = (res.type || 'TEXT').toLowerCase() as MessageType;
+
+  return {
+    id: res.id,
+    clientMsgId: res.clientMsgId || res.id,
+    conversationId: res.conversationId,
+    senderId: res.senderId,
+    senderName: res.senderId === 'me' ? 'Tôi' : '',
+    type: typeStr,
+    content: isDeleted ? 'Tin nhắn đã được thu hồi' : res.content,
+    status: 'sent',
+    seq: res.seq,
+    isEdited: Boolean(res.edited),
+    isRecalled: isDeleted,
+    createdAt: res.createdAt,
+    updatedAt: res.updatedAt,
+    replyTo: res.replyTo
+      ? {
+          id: res.replyTo,
+          senderId: '',
+          senderName: '',
+          content: '',
+          type: 'text',
+        }
+      : undefined,
+  };
 }

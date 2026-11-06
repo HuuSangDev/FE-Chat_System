@@ -1,8 +1,11 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { User } from '../types/user.types';
+import { mapUserResponseToUser, type User } from '../types/user.types';
 import { tokenStorage } from '../services/storage/tokenStorage';
 import { STORAGE_KEYS } from '../lib/constants';
+import { authApi } from '../features/auth/auth.api';
+import { usersApi } from '../features/users/users.api';
+import { socketClient } from '../services/socket/SocketClient';
 
 interface AuthState {
   user: User | null;
@@ -10,9 +13,10 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (tokens: { accessToken: string; refreshToken?: string }, user: User) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   setUser: (user: User) => void;
   setAccessToken: (token: string | null) => void;
+  initAuth: () => Promise<void>;
 }
 
 const getStoredUser = (): User | null => {
@@ -29,7 +33,7 @@ const initialUser = getStoredUser();
 
 export const useAuthStore = create<AuthState>()(
   devtools(
-    (set) => ({
+    (set, get) => ({
       user: initialUser,
       accessToken: initialToken,
       isAuthenticated: !!initialToken,
@@ -41,6 +45,7 @@ export const useAuthStore = create<AuthState>()(
           tokenStorage.setRefreshToken(tokens.refreshToken);
         }
         localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+        socketClient.connect(tokens.accessToken);
         set({
           user,
           accessToken: tokens.accessToken,
@@ -49,7 +54,12 @@ export const useAuthStore = create<AuthState>()(
         });
       },
 
-      logout: () => {
+      logout: async () => {
+        socketClient.disconnect();
+        const token = get().accessToken || tokenStorage.getAccessToken();
+        if (token) {
+          await authApi.logout(token);
+        }
         tokenStorage.clearTokens();
         localStorage.removeItem(STORAGE_KEYS.USER);
         set({
@@ -68,6 +78,29 @@ export const useAuthStore = create<AuthState>()(
       setAccessToken: (accessToken) => {
         tokenStorage.setAccessToken(accessToken);
         set({ accessToken, isAuthenticated: !!accessToken });
+      },
+
+      initAuth: async () => {
+        const token = tokenStorage.getAccessToken();
+        if (!token) {
+          set({ isAuthenticated: false, user: null });
+          return;
+        }
+
+        try {
+          set({ isLoading: true });
+          const userRes = await usersApi.getMyInfo();
+          const user = mapUserResponseToUser(userRes);
+          localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+          socketClient.connect(token);
+          set({ user, isAuthenticated: true, isLoading: false });
+        } catch {
+          // If token expired or invalid
+          socketClient.disconnect();
+          tokenStorage.clearTokens();
+          localStorage.removeItem(STORAGE_KEYS.USER);
+          set({ user: null, accessToken: null, isAuthenticated: false, isLoading: false });
+        }
       },
     }),
     { name: 'AuthStore' },

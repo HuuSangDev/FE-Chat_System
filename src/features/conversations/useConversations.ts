@@ -3,7 +3,12 @@ import { conversationsApi } from './conversations.api';
 import { queryKeys } from '../../lib/queryKeys';
 import { useSocketEvent } from '../../hooks/socket/useSocketEvent';
 import type { Conversation } from '../../types/conversation.types';
-import type { MessageNewEvent, UnreadUpdatedEvent } from '../../types/socket.types';
+import type {
+  MessageNewEvent,
+  UnreadUpdatedEvent,
+  ConversationUpdatedEvent,
+  ConversationDisbandedEvent,
+} from '../../types/socket.types';
 
 export function useConversations(filter?: string) {
   const queryClient = useQueryClient();
@@ -60,6 +65,37 @@ export function useConversations(filter?: string) {
         return oldList.map((c) =>
           c.id === event.conversationId ? { ...c, unreadCount: event.unreadCount } : c,
         );
+      },
+    );
+  });
+
+  // Socket: Realtime group info update
+  useSocketEvent<ConversationUpdatedEvent>('CONVERSATION_UPDATED', (event) => {
+    queryClient.setQueryData<Conversation[]>(
+      queryKeys.conversations.list(filter),
+      (oldList) => {
+        if (!oldList) return oldList;
+        return oldList.map((c) =>
+          c.id === event.conversationId
+            ? {
+                ...c,
+                title: event.detail.name || c.title,
+                avatarUrl: event.detail.avatar || c.avatarUrl,
+                description: event.detail.description || c.description,
+              }
+            : c,
+        );
+      },
+    );
+  });
+
+  // Socket: Realtime group disbanded
+  useSocketEvent<ConversationDisbandedEvent>('CONVERSATION_DISBANDED', (event) => {
+    queryClient.setQueryData<Conversation[]>(
+      queryKeys.conversations.list(filter),
+      (oldList) => {
+        if (!oldList) return oldList;
+        return oldList.filter((c) => c.id !== event.conversationId);
       },
     );
   });
