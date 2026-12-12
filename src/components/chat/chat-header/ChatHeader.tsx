@@ -1,8 +1,9 @@
-import React from 'react';
-import { Phone, Video, Bot, Info, ArrowLeft } from 'lucide-react';
+import React, { useState } from 'react';
+import { Phone, Video, Bot, Info, ArrowLeft, UserPlus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Avatar, Button } from '../../ui';
 import { PresenceText } from './PresenceText';
+import { AddMemberModal } from '../../group/AddMemberModal';
 import { useUiStore } from '../../../stores/uiStore';
 import { useTyping } from '../../../hooks/socket/useTyping';
 import type { Conversation } from '../../../types/conversation.types';
@@ -13,11 +14,18 @@ interface ChatHeaderProps {
 
 export const ChatHeader: React.FC<ChatHeaderProps> = ({ conversation }) => {
   const navigate = useNavigate();
+  const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
   const toggleRightPanel = useUiStore((s) => s.toggleRightPanel);
   const setRightPanelType = useUiStore((s) => s.setRightPanelType);
   const setIncomingCall = useUiStore((s) => s.setIncomingCall);
 
   const { typingUsers } = useTyping(conversation.id);
+
+  const isGroup = 'group' === conversation.type;
+  const myRole = conversation.myRole ?? 'member';
+  const addPolicy = conversation.addMemberPolicy ?? 'ADMIN_ONLY';
+  const canAddMembers =
+    isGroup && ('owner' === myRole || 'admin' === myRole || 'ALL_MEMBERS' === addPolicy);
 
   const isOnline = conversation.isOnline || conversation.participants.some((p) => p.status === 'online');
   const typingText =
@@ -26,6 +34,10 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({ conversation }) => {
         ? `${typingUsers[0]!.userName} đang nhập...`
         : 'Nhiều người đang nhập...'
       : null;
+
+  const memberCount = isGroup
+    ? (conversation.memberCount ?? conversation.participants.length)
+    : undefined;
 
   const handleStartCall = (type: 'audio' | 'video') => {
     setIncomingCall({
@@ -72,7 +84,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({ conversation }) => {
             <PresenceText
               status={isOnline ? 'online' : 'offline'}
               typingText={typingText}
-              memberCount={conversation.type === 'group' ? conversation.participants.length : undefined}
+              memberCount={memberCount}
             />
           </div>
         </div>
@@ -111,6 +123,23 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({ conversation }) => {
 
         <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-1" />
 
+        {isGroup && (
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={!canAddMembers}
+            onClick={() => setIsAddMemberOpen(true)}
+            title={
+              canAddMembers
+                ? 'Thêm thành viên vào nhóm'
+                : 'Chỉ Chủ nhóm hoặc Quản trị viên mới có quyền thêm thành viên'
+            }
+            className="text-slate-600 hover:text-primary-600 dark:text-slate-300 disabled:opacity-40"
+          >
+            <UserPlus className="h-4 w-4" />
+          </Button>
+        )}
+
         <Button
           variant="ghost"
           size="icon"
@@ -121,6 +150,16 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({ conversation }) => {
           <Info className="h-4 w-4" />
         </Button>
       </div>
+
+      {isGroup && (
+        <AddMemberModal
+          isOpen={isAddMemberOpen}
+          onClose={() => setIsAddMemberOpen(false)}
+          conversationId={conversation.id}
+          existingMemberIds={conversation.participants.map((p) => p.userId)}
+          canAddMembers={canAddMembers}
+        />
+      )}
     </header>
   );
 };

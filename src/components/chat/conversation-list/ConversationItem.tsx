@@ -1,11 +1,18 @@
 import React, { useState } from 'react';
-import { MoreVertical, Pin, VolumeX, AtSign } from 'lucide-react';
+import { Archive, ArchiveRestore, Bell, BellOff, CheckCheck, MoreVertical, Pin, PinOff, AtSign } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Avatar, Badge, Popover } from '../../ui';
 import { LastMessagePreview } from './LastMessagePreview';
 import { formatConversationTime } from '../../../lib/dateFormat';
 import { cn } from '../../../lib/cn';
 import { useAuthStore } from '../../../stores/authStore';
+import { useDeleteConversation } from '../../../features/conversations/useDeleteConversation';
+import {
+  useArchiveConversation,
+  useMarkAsRead,
+  useMuteConversation,
+  usePinConversation,
+} from '../../../features/conversations/useConversationSettings';
 import type { Conversation } from '../../../types/conversation.types';
 
 interface ConversationItemProps {
@@ -21,6 +28,11 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
   const currentUserId = useAuthStore((s) => s.user?.id);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [menuCoords, setMenuCoords] = useState<{ top: number; left: number } | null>(null);
+  const { mutate: deleteOrHide } = useDeleteConversation(conversation.id);
+  const { mutate: markAsRead } = useMarkAsRead(conversation.id);
+  const { mutate: muteConversation } = useMuteConversation(conversation.id);
+  const { mutate: pinConversation } = usePinConversation(conversation.id);
+  const { mutate: archiveConversation } = useArchiveConversation(conversation.id);
 
   const isMe = conversation.lastMessage?.senderId === currentUserId;
   const isOnline = conversation.isOnline || conversation.participants.some((p) => p.status === 'online');
@@ -79,8 +91,18 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            {conversation.isPinned && <Pin className="h-3.5 w-3.5 text-primary-500 fill-primary-500" />}
-            {conversation.isMuted && <VolumeX className="h-3.5 w-3.5 text-slate-400" />}
+            {conversation.isPinned && (
+              <Pin
+                className="h-3.5 w-3.5 text-primary-500 fill-primary-500"
+                aria-label="Đã ghim"
+              />
+            )}
+            {conversation.isMuted && (
+              <BellOff
+                className="h-3.5 w-3.5 text-slate-400"
+                aria-label="Đã tắt thông báo"
+              />
+            )}
 
             {conversation.unreadMentionsCount > 0 && (
               <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white">
@@ -97,9 +119,11 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
 
       {/* Context Menu "⋮" Button (visible on group hover) */}
       <button
+        type="button"
         onClick={handleMenuClick}
-        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-md"
+        className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-md"
         title="Tùy chọn hội thoại"
+        aria-label={`Tùy chọn cho ${conversation.title}`}
       >
         <MoreVertical className="h-4 w-4" />
       </button>
@@ -109,28 +133,97 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
         isOpen={isMenuOpen}
         onClose={() => setIsMenuOpen(false)}
         coords={menuCoords}
-        className="w-40"
+        className="w-48"
       >
-        <div className="flex flex-col text-xs py-1">
+        <div className="flex flex-col text-xs py-1" onClick={(e) => e.stopPropagation()}>
           <button
-            onClick={() => setIsMenuOpen(false)}
+            type="button"
+            onClick={() => {
+              setIsMenuOpen(false);
+              markAsRead(undefined);
+            }}
             className="flex items-center gap-2 px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md"
           >
-            <Pin className="h-3.5 w-3.5" />
-            <span>Ghim hội thoại</span>
+            <CheckCheck className="h-3.5 w-3.5 text-primary-500" />
+            <span>Đánh dấu đã đọc</span>
           </button>
+
           <button
-            onClick={() => setIsMenuOpen(false)}
+            type="button"
+            onClick={() => {
+              setIsMenuOpen(false);
+              pinConversation({ pinned: !conversation.isPinned });
+            }}
             className="flex items-center gap-2 px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md"
           >
-            <VolumeX className="h-3.5 w-3.5" />
-            <span>Tắt thông báo</span>
+            {conversation.isPinned ? (
+              <>
+                <PinOff className="h-3.5 w-3.5" />
+                <span>Bỏ ghim hội thoại</span>
+              </>
+            ) : (
+              <>
+                <Pin className="h-3.5 w-3.5" />
+                <span>Ghim hội thoại</span>
+              </>
+            )}
           </button>
+
           <button
-            onClick={() => setIsMenuOpen(false)}
+            type="button"
+            onClick={() => {
+              setIsMenuOpen(false);
+              muteConversation({ muted: !conversation.isMuted });
+            }}
+            className="flex items-center gap-2 px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md"
+          >
+            {conversation.isMuted ? (
+              <>
+                <Bell className="h-3.5 w-3.5" />
+                <span>Bật thông báo</span>
+              </>
+            ) : (
+              <>
+                <BellOff className="h-3.5 w-3.5" />
+                <span>Tắt thông báo</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsMenuOpen(false);
+              archiveConversation({ archived: !conversation.isArchived });
+            }}
+            className="flex items-center gap-2 px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md"
+          >
+            {conversation.isArchived ? (
+              <>
+                <ArchiveRestore className="h-3.5 w-3.5" />
+                <span>Bỏ lưu trữ</span>
+              </>
+            ) : (
+              <>
+                <Archive className="h-3.5 w-3.5" />
+                <span>Lưu trữ hội thoại</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsMenuOpen(false);
+              deleteOrHide();
+            }}
             className="flex items-center gap-2 px-3 py-2 text-left text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-md"
           >
-            <span>Xóa hội thoại</span>
+            <span>
+              {'group' === conversation.type && 'owner' === conversation.myRole
+                ? 'Giải tán nhóm'
+                : 'Xóa / Ẩn hội thoại'}
+            </span>
           </button>
         </div>
       </Popover>

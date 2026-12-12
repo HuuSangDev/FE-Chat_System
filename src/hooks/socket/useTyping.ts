@@ -3,7 +3,7 @@ import { socketClient } from '../../services/socket/SocketClient';
 import { useAuthStore } from '../../stores/authStore';
 import { useTypingStore } from '../../stores/typingStore';
 import { useSocketEvent } from './useSocketEvent';
-import type { TypingEvent } from '../../types/socket.types';
+import type { MessageNewEvent, TypingEvent } from '../../types/socket.types';
 
 export function useTyping(conversationId: string) {
   const user = useAuthStore((s) => s.user);
@@ -13,14 +13,30 @@ export function useTyping(conversationId: string) {
 
   const timeoutRef = useRef<number | null>(null);
   const isTypingRef = useRef(false);
+  const lastSentAtRef = useRef(0);
 
   // Subscribe to TYPING events from socket
   useSocketEvent<TypingEvent>('TYPING', (event) => {
     if (event.conversationId === conversationId && event.userId !== user?.id) {
       setUserTyping(
         event.conversationId,
-        { userId: event.userId, userName: event.userName },
+        {
+          userId: event.userId,
+          userName: event.userName || 'Ai đó',
+          userAvatar: event.userAvatar,
+        },
         event.isTyping,
+      );
+    }
+  });
+
+  // Clear typing immediately when a user sends a message
+  useSocketEvent<MessageNewEvent>('MESSAGE_NEW', (event) => {
+    if (event.conversationId === conversationId && event.message.senderId !== user?.id) {
+      setUserTyping(
+        conversationId,
+        { userId: event.message.senderId, userName: '' },
+        false,
       );
     }
   });
@@ -35,22 +51,40 @@ export function useTyping(conversationId: string) {
 
   const sendTyping = useCallback(
     (isTyping: boolean) => {
-      if (!user || !conversationId) return;
+      if (!user || !conversationId || 'new' === conversationId) return;
 
-      if (isTyping !== isTypingRef.current) {
+      const now = Date.now();
+      const shouldEmit =
+        isTyping !== isTypingRef.current ||
+        (isTyping && now - lastSentAtRef.current >= 1500);
+
+      if (shouldEmit) {
         isTypingRef.current = isTyping;
+        lastSentAtRef.current = now;
         socketClient.send('/app/chat.typing', {
           conversationId,
           userId: user.id,
           userName: user.name,
+          userAvatar: user.avatarUrl,
           isTyping,
         });
       }
 
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+
       if (isTyping) {
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
         timeoutRef.current = window.setTimeout(() => {
-          sendTyping(false);
+          isTypingRef.current = false;
+          socketClient.send('/app/chat.typing', {
+            conversationId,
+            userId: user.id,
+            userName: user.name,
+            userAvatar: user.avatarUrl,
+            isTyping: false,
+          });
         }, 3000);
       }
     },

@@ -88,6 +88,7 @@ axiosClient.interceptors.response.use(
         if (newRefreshToken) {
           tokenStorage.setRefreshToken(newRefreshToken);
         }
+        window.dispatchEvent(new CustomEvent('auth:token-refreshed', { detail: newAccessToken }));
 
         if (originalRequest.headers) {
           originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;

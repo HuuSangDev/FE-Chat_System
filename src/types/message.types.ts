@@ -1,4 +1,4 @@
-export type MessageType = 'text' | 'image' | 'video' | 'audio' | 'document' | 'call';
+export type MessageType = 'text' | 'image' | 'video' | 'audio' | 'document' | 'call' | 'system';
 
 export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
 
@@ -29,6 +29,13 @@ export interface MessageReplyInfo {
   type: MessageType;
 }
 
+export interface ForwardedFrom {
+  messageId: string;
+  senderId: string;
+  conversationId: string;
+  senderName?: string;
+}
+
 export interface MessageTranslation {
   originalText: string;
   translatedText: string;
@@ -54,6 +61,7 @@ export interface Message {
   attachments?: Attachment[];
   reactions?: Reaction[];
   replyTo?: MessageReplyInfo;
+  forwardedFrom?: ForwardedFrom | null;
   threadCount?: number;
   threadLastReplyAt?: string;
   parentMessageId?: string; // If in thread
@@ -75,7 +83,7 @@ export interface SendMessagePayload {
 // ==========================================
 // Backend DTOs (Spring Boot Matching)
 // ==========================================
-export type BackendMessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT' | 'CALL';
+export type BackendMessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'AUDIO' | 'DOCUMENT' | 'CALL' | 'SYSTEM';
 
 export interface MessageResponse {
   id: string;
@@ -90,6 +98,24 @@ export interface MessageResponse {
   deleted: boolean;
   createdAt: string;
   updatedAt: string;
+  reactions?: Reaction[];
+  forwardedFrom?: ForwardedFrom | null;
+  replyCount?: number;
+}
+
+export interface ForwardMessageResultItem {
+  conversationId: string;
+  success: boolean;
+  message?: MessageResponse | null;
+  error?: string | null;
+}
+
+export interface ForwardMessageResponse {
+  sourceMessageId: string;
+  totalRequested: number;
+  successCount: number;
+  failureCount: number;
+  results: ForwardMessageResultItem[];
 }
 
 export interface MessageListResponse {
@@ -138,6 +164,9 @@ export function mapMessageResponseToMessage(res: MessageResponse): Message {
     isRecalled: isDeleted,
     createdAt: res.createdAt,
     updatedAt: res.updatedAt,
+    reactions: Array.isArray(res.reactions) ? res.reactions : undefined,
+    forwardedFrom: res.forwardedFrom ?? null,
+    threadCount: res.replyCount ?? 0,
     replyTo: res.replyTo
       ? {
           id: res.replyTo,

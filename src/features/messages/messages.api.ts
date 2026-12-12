@@ -3,6 +3,7 @@ import type { ApiResponse, CursorPaginatedResponse, CursorPaginationParams } fro
 import type {
   BackendMessageType,
   DeleteMessageResponse,
+  ForwardMessageResponse,
   Message,
   MessageListResponse,
   MessageResponse,
@@ -34,13 +35,24 @@ export const messagesApi = {
     const raw = (res.data.result || res.data.data) as unknown as Record<string, unknown>;
 
     if (raw && Array.isArray(raw.items)) {
-      const items = raw.items.map((item: unknown) => {
+      const mapped = raw.items.map((item: unknown) => {
         const m = item as Record<string, unknown>;
         if ('seq' in m && typeof m.seq === 'number') {
           return mapMessageResponseToMessage(m as unknown as MessageResponse);
         }
         return m as unknown as Message;
       });
+
+      // Backend trả về OrderBySeqDesc (mới nhất trước), đảo về thứ tự thời gian tăng dần trong trang
+      const firstSeq = mapped[0]?.seq;
+      const lastSeq = mapped[mapped.length - 1]?.seq;
+      const items =
+        mapped.length >= 2 &&
+        typeof firstSeq === 'number' &&
+        typeof lastSeq === 'number' &&
+        firstSeq > lastSeq
+          ? [...mapped].reverse()
+          : mapped;
 
       const hasMore = Boolean(raw.hasNext ?? raw.hasMore ?? false);
       const nextCursor = (raw.nextCursor as string | null) || null;
@@ -60,6 +72,18 @@ export const messagesApi = {
   },
 
   /**
+   * Lấy chi tiết một tin nhắn theo ID (GET /api/v1/messages/{messageId})
+   */
+  getMessageById: async (messageId: string): Promise<Message> => {
+    const res = await axiosClient.get<ApiResponse<MessageResponse | Message>>(`/messages/${messageId}`);
+    const data = res.data.result || res.data.data;
+    if (data && 'seq' in data) {
+      return mapMessageResponseToMessage(data as MessageResponse);
+    }
+    return data as Message;
+  },
+
+  /**
    * Gửi tin nhắn mới vào cuộc trò chuyện
    * Backend API: POST /api/v1/conversations/{conversationId}/messages
    */
@@ -72,7 +96,7 @@ export const messagesApi = {
       clientMsgId: payload.clientMsgId,
       type: (payload.type?.toUpperCase() as BackendMessageType) || 'TEXT',
       content: payload.content,
-      replyTo: payload.replyToMessageId,
+      replyTo: payload.replyToMessageId || payload.parentMessageId,
     };
 
     const res = await axiosClient.post<ApiResponse<MessageResponse | Message>>(
@@ -150,6 +174,7 @@ export const messagesApi = {
 
   /**
    * Thả cảm xúc emoji cho tin nhắn
+   * Backend API: POST /api/v1/conversations/{conversationId}/messages/{messageId}/reactions
    */
   toggleReaction: async (
     conversationId: string,
@@ -157,18 +182,18 @@ export const messagesApi = {
     emoji: string,
   ): Promise<Message> => {
     if (!conversationId || conversationId === 'new' || !messageId || messageId.startsWith('temp-')) {
-      return {} as Message;
+      throw new Error('Không thể thả cảm xúc cho tin nhắn tạm thời');
     }
 
-    try {
-      const res = await axiosClient.post<ApiResponse<Message>>(
-        `/conversations/${conversationId}/messages/${messageId}/reactions`,
-        { emoji },
-      );
-      return res.data.result || res.data.data;
-    } catch {
-      return {} as Message;
+    const res = await axiosClient.post<ApiResponse<MessageResponse | Message>>(
+      `/conversations/${conversationId}/messages/${messageId}/reactions`,
+      { emoji },
+    );
+    const data = res.data.result || res.data.data;
+    if (data && 'seq' in data) {
+      return mapMessageResponseToMessage(data as MessageResponse);
     }
+    return data as Message;
   },
 
   /**
@@ -187,10 +212,43 @@ export const messagesApi = {
   },
 
   /**
-   * Lấy tin nhắn theo luồng (Thread)
+   * Lấy danh sách phản hồi (replies) của một tin nhắn theo cursor seq
+   * Backend API: GET /api/v1/messages/{messageId}/replies
    */
-  getThreadMessages: async (messageId: string): Promise<Message[]> => {
-    const res = await axiosClient.get<ApiResponse<Message[]>>(`/messages/${messageId}/thread`);
-    return res.data.result || res.data.data;
+  getThreadMessages: async (
+    messageId: string,
+    params?: CursorPaginationParams,
+  ): Promise<CursorPaginatedResponse<Message>> => {
+    if (!messageId) {
+      return { items: [], nextCursor: null, hasMore: false };
+    }
+    const res = await axiosClient.get<ApiResponse<MessageListResponse>>(
+      `/messages/${messageId}/replies`,
+      { params },
+    );
+    const raw = (res.data.result || res.data.data) as unknown as MessageListResponse;
+    const mapped = (raw?.items ?? []).map((item) =>
+      'seq' in item ? mapMessageResponseToMessage(item) : (item as unknown as Message),
+    );
+    return {
+      items: mapped,
+      nextCursor: raw?.nextCursor ?? null,
+      hasMore: Boolean(raw?.hasNext ?? false),
+    };
+  },
+
+  /**
+   * Chuyển tiếp tin nhắn tới nhiều hội thoại (tối đa 5)
+   * Backend API: POST /api/v1/messages/{messageId}/forward
+   */
+  forwardMessage: async (
+    messageId: string,
+    conversationIds: string[],
+  ): Promise<ForwardMessageResponse> => {
+    const res = await axiosClient.post<ApiResponse<ForwardMessageResponse>>(
+      `/messages/${messageId}/forward`,
+      { conversationIds },
+    );
+    return res.data.result || (res.data.data as unknown as ForwardMessageResponse);
   },
 };

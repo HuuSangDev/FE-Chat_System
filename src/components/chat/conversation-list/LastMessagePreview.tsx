@@ -32,6 +32,14 @@ export const LastMessagePreview: React.FC<LastMessagePreviewProps> = ({
     }
   };
 
+  if ('system' === type) {
+    return (
+      <div className="flex items-center text-xs italic text-slate-400 dark:text-slate-500 truncate">
+        <span className="truncate">{content}</span>
+      </div>
+    );
+  }
+
   const prefix = isMe ? 'Bạn: ' : senderName ? `${senderName}: ` : '';
 
   return (

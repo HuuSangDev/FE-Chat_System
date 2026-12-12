@@ -8,10 +8,12 @@ export type ConversationType = 'direct' | 'group';
 
 export interface Participant {
   userId: string;
+  username?: string;
   name: string;
   avatarUrl?: string;
   status: UserStatus;
   role: 'owner' | 'admin' | 'member';
+  joinedAt?: string;
   lastSeenAt?: string;
 }
 
@@ -37,10 +39,14 @@ export interface Conversation {
   unreadMentionsCount: number;
   isPinned?: boolean;
   isMuted?: boolean;
+  mutedUntil?: string | null;
+  isArchived?: boolean;
   updatedAt: string;
   createdAt: string;
   description?: string;
   myRole?: 'owner' | 'admin' | 'member';
+  memberCount?: number;
+  addMemberPolicy?: AddMemberPolicy;
 }
 
 export interface CreateGroupPayload {
@@ -55,6 +61,7 @@ export interface CreateGroupPayload {
 // ==========================================
 export type BackendConversationType = 'DIRECT' | 'GROUP';
 export type BackendParticipantRole = 'OWNER' | 'ADMIN' | 'MEMBER';
+export type AddMemberPolicy = 'ADMIN_ONLY' | 'ALL_MEMBERS';
 
 export interface LastMessageResponse {
   messageId: string;
@@ -74,6 +81,7 @@ export interface OtherUserResponse {
 
 export interface ConversationSettingsResponse {
   muted?: boolean;
+  mutedUntil?: string | null;
   pinned?: boolean;
   archived?: boolean;
 }
@@ -92,6 +100,7 @@ export interface ConversationSummaryResponse {
   lastMessage?: LastMessageResponse;
   unreadCount: number;
   muted: boolean;
+  mutedUntil?: string | null;
   pinned: boolean;
   archived: boolean;
   myRole: BackendParticipantRole;
@@ -111,6 +120,7 @@ export interface ConversationDetailResponse {
   name?: string;
   avatar?: string;
   description?: string;
+  addMemberPolicy?: AddMemberPolicy;
   memberCount: number;
   myRole: BackendParticipantRole;
   settings?: ConversationSettingsResponse;
@@ -151,6 +161,107 @@ export interface UpdateGroupConversationRequest {
   name?: string;
   avatar?: string;
   description?: string;
+  addMemberPolicy?: AddMemberPolicy;
+}
+
+export interface AddMembersRequest {
+  userIds: string[];
+}
+
+export interface SkippedMemberResponse {
+  userId: string;
+  reason: string;
+}
+
+export interface ConversationMemberResponse {
+  userId: string;
+  username?: string;
+  displayName?: string;
+  avatar?: string;
+  role: BackendParticipantRole;
+  joinedAt: string;
+  online: boolean;
+}
+
+export interface AddMembersResponse {
+  added: ConversationMemberResponse[];
+  skipped: SkippedMemberResponse[];
+  totalMembers: number;
+}
+
+export interface ConversationMemberListResponse {
+  items: ConversationMemberResponse[];
+  nextCursor?: string | null;
+  hasNext: boolean;
+  totalCount: number;
+}
+
+export interface RemoveMemberResponse {
+  conversationId: string;
+  removedUserId: string;
+  totalMembers: number;
+  leftAt: string;
+}
+
+export interface UpdateMemberRoleRequest {
+  role: BackendParticipantRole;
+}
+
+export interface UpdateMemberRoleResponse {
+  conversationId: string;
+  userId: string;
+  role: BackendParticipantRole;
+  previousOwnerId?: string;
+  previousOwnerRole?: BackendParticipantRole;
+  updatedAt: string;
+}
+
+export interface LeaveGroupRequest {
+  newOwnerId?: string;
+}
+
+export interface LeaveGroupResponse {
+  conversationId: string;
+  left: boolean;
+  groupDeleted: boolean;
+  newOwnerId?: string;
+  remainingMembers: number;
+  leftAt: string;
+}
+
+export interface MarkReadRequest {
+  upToSeq?: number;
+}
+
+export interface MarkReadResponse {
+  conversationId: string;
+  lastReadSeq: number;
+  unreadCount: number;
+}
+
+export interface MuteConversationRequest {
+  muted: boolean;
+  mutedUntil?: string | null;
+}
+
+export interface PinConversationRequest {
+  pinned: boolean;
+}
+
+export interface ArchiveConversationRequest {
+  archived: boolean;
+}
+
+export function mapConversationMemberToParticipant(item: ConversationMemberResponse): Participant {
+  return {
+    userId: item.userId,
+    username: item.username,
+    name: item.displayName || item.username || `User ${item.userId}`,
+    avatarUrl: item.avatar,
+    status: item.online ? 'online' : 'offline',
+    role: (item.role?.toLowerCase() as 'owner' | 'admin' | 'member') ?? 'member',
+    joinedAt: item.joinedAt,
+  };
 }
 
 // ==========================================
@@ -179,6 +290,8 @@ export function mapConversationSummaryToConversation(item: ConversationSummaryRe
     unreadMentionsCount: 0,
     isPinned: item.pinned,
     isMuted: item.muted,
+    mutedUntil: item.mutedUntil ?? null,
+    isArchived: item.archived,
     updatedAt: item.lastMessageAt || item.lastMessage?.createdAt || new Date().toISOString(),
     createdAt: item.lastMessageAt || new Date().toISOString(),
     myRole: item.myRole?.toLowerCase() as 'owner' | 'admin' | 'member',
@@ -213,8 +326,12 @@ export function mapConversationDetailToConversation(detail: ConversationDetailRe
     unreadMentionsCount: 0,
     isPinned: detail.settings?.pinned ?? false,
     isMuted: detail.settings?.muted ?? false,
+    mutedUntil: detail.settings?.mutedUntil ?? null,
+    isArchived: detail.settings?.archived ?? false,
     updatedAt: detail.createdAt,
     createdAt: detail.createdAt,
     myRole: detail.myRole?.toLowerCase() as 'owner' | 'admin' | 'member',
+    memberCount: detail.memberCount,
+    addMemberPolicy: detail.addMemberPolicy ?? 'ADMIN_ONLY',
   };
 }

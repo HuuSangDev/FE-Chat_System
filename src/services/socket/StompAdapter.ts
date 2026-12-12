@@ -7,7 +7,6 @@ import { mapMessageResponseToMessage } from '../../types/message.types';
 export class StompAdapter {
   private client: Client | null = null;
   private subscriptions = new Map<string, StompSubscription>();
-  private isDeactivating = false;
 
   init(
     token: string,
@@ -21,19 +20,18 @@ export class StompAdapter {
       return;
     }
 
-    // Nếu client cũ đang active, đánh dấu isDeactivating để tránh vòng lặp RECEIPT close
-    if (this.client?.active) {
-      this.isDeactivating = true;
+    const previousClient = this.client;
+    this.client = null;
+
+    if (previousClient?.active) {
       try {
-        void this.client.deactivate();
+        void previousClient.deactivate();
       } catch (e) {
         console.warn('[StompAdapter] Error deactivating existing client:', e);
       }
     }
 
-    this.isDeactivating = false;
-
-    this.client = new Client({
+    const nextClient = new Client({
       brokerURL: ENV.WS_URL,
       connectHeaders: {
         Authorization: `Bearer ${token}`,
@@ -47,34 +45,44 @@ export class StompAdapter {
         }
       },
       onConnect: () => {
+        if (this.client !== nextClient) {
+          return;
+        }
         console.log('[STOMP] Connected to WebSocket broker successfully');
         onConnect();
         this.subscribeTopics(onMessageReceived);
       },
       onDisconnect: () => {
-        if (this.isDeactivating) {
-          return; // Bỏ qua disconnect do chủ động gọi deactivate
+        if (this.client !== nextClient) {
+          return;
         }
         console.warn('[STOMP] Disconnected from WebSocket broker');
         onDisconnect();
       },
       onStompError: (frame) => {
+        if (this.client !== nextClient) {
+          return;
+        }
         console.error('[STOMP] Broker error:', frame.headers['message'], frame.body);
         onError(frame);
       },
       onWebSocketError: (event) => {
+        if (this.client !== nextClient) {
+          return;
+        }
         console.error('[STOMP] WebSocket transport error:', event);
         onError(event);
       },
       onWebSocketClose: (event) => {
-        if (this.isDeactivating) {
+        if (this.client !== nextClient) {
           return;
         }
         console.warn('[STOMP] WebSocket transport closed:', event.code, event.reason);
       },
     });
 
-    this.client.activate();
+    this.client = nextClient;
+    nextClient.activate();
   }
 
   private subscribeTopics(onMessageReceived: (event: SocketEvent) => void): void {
@@ -95,7 +103,7 @@ export class StompAdapter {
         if (!payload || typeof payload !== 'object') return;
 
         // Check if raw Spring Boot MessageResponse
-        if ('id' in payload && 'conversationId' in payload && 'content' in payload) {
+        if ('id' in payload && 'conversationId' in payload && !('type' in payload && typeof (payload as Record<string, unknown>).type === 'string' && ((payload as Record<string, unknown>).type as string).includes('_'))) {
           const rawMsg = payload as MessageResponse;
           const mappedMessage = mapMessageResponseToMessage(rawMsg);
 
@@ -139,7 +147,31 @@ export class StompAdapter {
         const payload = JSON.parse(msg.body) as Record<string, unknown>;
         if (!payload) return;
 
-        if (payload.action === 'DISBANDED') {
+        if (payload.event === 'member.added' || payload.type === 'MEMBER_ADDED') {
+          onMessageReceived({
+            ...(payload as object),
+            type: 'MEMBER_ADDED',
+            timestamp: (payload.timestamp as string) || new Date().toISOString(),
+          } as SocketEvent);
+        } else if (payload.event === 'member.removed' || payload.type === 'MEMBER_REMOVED') {
+          onMessageReceived({
+            ...(payload as object),
+            type: 'MEMBER_REMOVED',
+            timestamp: (payload.timestamp as string) || new Date().toISOString(),
+          } as SocketEvent);
+        } else if (payload.event === 'member.updated' || payload.type === 'MEMBER_UPDATED') {
+          onMessageReceived({
+            ...(payload as object),
+            type: 'MEMBER_UPDATED',
+            timestamp: (payload.timestamp as string) || new Date().toISOString(),
+          } as SocketEvent);
+        } else if (payload.event === 'message.read' || payload.type === 'MESSAGE_READ') {
+          onMessageReceived({
+            ...(payload as object),
+            type: 'MESSAGE_READ',
+            timestamp: (payload.timestamp as string) || new Date().toISOString(),
+          } as SocketEvent);
+        } else if (payload.action === 'DISBANDED') {
           onMessageReceived({
             type: 'CONVERSATION_DISBANDED',
             conversationId: (payload.conversationId as string) || '',
@@ -183,16 +215,16 @@ export class StompAdapter {
   }
 
   disconnect(): void {
-    this.isDeactivating = true;
+    const existingClient = this.client;
+    this.client = null;
     this.subscriptions.forEach((sub) => {
       try {
         sub.unsubscribe();
       } catch {}
     });
     this.subscriptions.clear();
-    if (this.client) {
-      void this.client.deactivate();
-      this.client = null;
+    if (existingClient) {
+      void existingClient.deactivate();
     }
   }
 

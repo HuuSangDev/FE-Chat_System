@@ -1,14 +1,27 @@
 import { axiosClient } from '../../services/http/axiosClient';
 import type { ApiResponse } from '../../types/api.types';
 import type {
+  AddMembersResponse,
+  ArchiveConversationRequest,
   Conversation,
   ConversationDetailResponse,
   ConversationListResponse,
+  ConversationMemberListResponse,
   ConversationResponse,
+  ConversationSettingsResponse,
   CreateConversationRequest,
   CreateGroupPayload,
   DeleteConversationResponse,
+  LeaveGroupRequest,
+  LeaveGroupResponse,
+  MarkReadRequest,
+  MarkReadResponse,
+  MuteConversationRequest,
+  PinConversationRequest,
+  RemoveMemberResponse,
   UpdateGroupConversationRequest,
+  UpdateMemberRoleRequest,
+  UpdateMemberRoleResponse,
 } from '../../types/conversation.types';
 import {
   mapConversationDetailToConversation,
@@ -19,6 +32,12 @@ export interface GetConversationsParams {
   cursor?: string;
   limit?: number;
   archived?: boolean;
+}
+
+export interface GetConversationMembersParams {
+  cursor?: string | null;
+  limit?: number;
+  q?: string;
 }
 
 export const conversationsApi = {
@@ -134,11 +153,137 @@ export const conversationsApi = {
   },
 
   /**
-   * Đánh dấu đã đọc cuộc trò chuyện
-   * (Backend tự động cập nhật read sequence khi fetch tin nhắn)
+   * Lấy danh sách thành viên trong cuộc trò chuyện (cursor pagination + sort OWNER -> ADMIN -> MEMBER)
    */
-  markAsRead: async (conversationId: string): Promise<void> => {
+  getMembers: async (
+    conversationId: string,
+    params?: GetConversationMembersParams,
+  ): Promise<ConversationMemberListResponse> => {
+    const res = await axiosClient.get<ApiResponse<ConversationMemberListResponse>>(
+      `/conversations/${conversationId}/members`,
+      {
+        params: {
+          cursor: params?.cursor || undefined,
+          limit: params?.limit ?? 20,
+          q: params?.q?.trim() ? params.q.trim() : undefined,
+        },
+      },
+    );
+    return (
+      res.data.result ||
+      (res.data.data as unknown as ConversationMemberListResponse) || {
+        items: [],
+        nextCursor: null,
+        hasNext: false,
+        totalCount: 0,
+      }
+    );
+  },
+
+  /**
+   * Thêm 1 hoặc nhiều thành viên vào nhóm (POST /api/v1/conversations/{id}/members)
+   */
+  addMembers: async (conversationId: string, userIds: string[]): Promise<AddMembersResponse> => {
+    const res = await axiosClient.post<ApiResponse<AddMembersResponse>>(
+      `/conversations/${conversationId}/members`,
+      { userIds },
+    );
+    return res.data.result || (res.data.data as unknown as AddMembersResponse);
+  },
+
+  /**
+   * Xóa thành viên khỏi nhóm (DELETE /api/v1/conversations/{id}/members/{userId})
+   */
+  removeMember: async (conversationId: string, userId: string): Promise<RemoveMemberResponse> => {
+    const res = await axiosClient.delete<ApiResponse<RemoveMemberResponse>>(
+      `/conversations/${conversationId}/members/${userId}`,
+    );
+    return res.data.result || (res.data.data as unknown as RemoveMemberResponse);
+  },
+
+  /**
+   * Thay đổi quyền thành viên / chuyển quyền chủ nhóm
+   */
+  updateMemberRole: async (
+    conversationId: string,
+    userId: string,
+    request: UpdateMemberRoleRequest,
+  ): Promise<UpdateMemberRoleResponse> => {
+    const res = await axiosClient.patch<ApiResponse<UpdateMemberRoleResponse>>(
+      `/conversations/${conversationId}/members/${userId}/role`,
+      request,
+    );
+    return res.data.result || (res.data.data as unknown as UpdateMemberRoleResponse);
+  },
+
+  /**
+   * Rời nhóm (POST /api/v1/conversations/{id}/leave)
+   */
+  leaveGroup: async (
+    conversationId: string,
+    request?: LeaveGroupRequest,
+  ): Promise<LeaveGroupResponse> => {
+    const res = await axiosClient.post<ApiResponse<LeaveGroupResponse>>(
+      `/conversations/${conversationId}/leave`,
+      request ?? {},
+    );
+    return res.data.result || (res.data.data as unknown as LeaveGroupResponse);
+  },
+
+  /**
+   * Đánh dấu đã đọc cuộc trò chuyện (PATCH /api/v1/conversations/{id}/read)
+   */
+  markAsRead: async (
+    conversationId: string,
+    request?: MarkReadRequest,
+  ): Promise<MarkReadResponse | void> => {
     if (!conversationId || conversationId === 'new') return;
-    // Không gửi request thừa nếu backend không khai báo endpoint này
+    const res = await axiosClient.patch<ApiResponse<MarkReadResponse>>(
+      `/conversations/${conversationId}/read`,
+      request ?? {},
+    );
+    return res.data.result || (res.data.data as unknown as MarkReadResponse);
+  },
+
+  /**
+   * Bật/tắt thông báo hội thoại (PATCH /api/v1/conversations/{id}/mute)
+   */
+  muteConversation: async (
+    conversationId: string,
+    request: MuteConversationRequest,
+  ): Promise<ConversationSettingsResponse> => {
+    const res = await axiosClient.patch<ApiResponse<ConversationSettingsResponse>>(
+      `/conversations/${conversationId}/mute`,
+      request,
+    );
+    return res.data.result || (res.data.data as unknown as ConversationSettingsResponse);
+  },
+
+  /**
+   * Ghim / bỏ ghim hội thoại (PATCH /api/v1/conversations/{id}/pin)
+   */
+  pinConversation: async (
+    conversationId: string,
+    request: PinConversationRequest,
+  ): Promise<ConversationSettingsResponse> => {
+    const res = await axiosClient.patch<ApiResponse<ConversationSettingsResponse>>(
+      `/conversations/${conversationId}/pin`,
+      request,
+    );
+    return res.data.result || (res.data.data as unknown as ConversationSettingsResponse);
+  },
+
+  /**
+   * Lưu trữ / bỏ lưu trữ hội thoại (PATCH /api/v1/conversations/{id}/archive)
+   */
+  archiveConversation: async (
+    conversationId: string,
+    request: ArchiveConversationRequest,
+  ): Promise<ConversationSettingsResponse> => {
+    const res = await axiosClient.patch<ApiResponse<ConversationSettingsResponse>>(
+      `/conversations/${conversationId}/archive`,
+      request,
+    );
+    return res.data.result || (res.data.data as unknown as ConversationSettingsResponse);
   },
 };

@@ -2,8 +2,8 @@ import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-
 import { messagesApi } from './messages.api';
 import { queryKeys } from '../../lib/queryKeys';
 import { useAuthStore } from '../../stores/authStore';
-import { socketClient } from '../../services/socket/SocketClient';
 import type { CursorPaginatedResponse } from '../../types/api.types';
+import type { Conversation } from '../../types/conversation.types';
 import type { Message, SendMessagePayload } from '../../types/message.types';
 
 export function useSendMessage(conversationId: string) {
@@ -17,12 +17,7 @@ export function useSendMessage(conversationId: string) {
         conversationId,
       };
 
-      // If socket is connected, we can send through socket for instant delivery
-      if (socketClient.getStatus() === 'connected') {
-        socketClient.send('/app/chat.send', fullPayload);
-      }
-
-      // Concurrently ensure persistence through REST API
+      // Gửi qua REST API (backend lưu MongoDB và phát WebSocket realtime tới toàn bộ thành viên)
       return messagesApi.sendMessage(fullPayload);
     },
 
@@ -88,23 +83,67 @@ export function useSendMessage(conversationId: string) {
     },
 
     onSuccess: (serverMessage, variables) => {
-      // Replace optimistic message with actual message from server
+      // Replace optimistic message with actual message from server (tránh trùng nếu WS đến trước)
       queryClient.setQueryData<InfiniteData<CursorPaginatedResponse<Message>>>(
         queryKeys.messages.infinite(conversationId),
         (oldData) => {
-          if (!oldData) return oldData;
+          if (!oldData || oldData.pages.length === 0) {
+            return {
+              pageParams: [null],
+              pages: [{ items: [serverMessage], nextCursor: null, hasMore: false }],
+            };
+          }
+
+          let replaced = false;
+          const nextPages = oldData.pages.map((page) => ({
+            ...page,
+            items: page.items.map((m) => {
+              if (m.clientMsgId === variables.clientMsgId || m.id === serverMessage.id) {
+                replaced = true;
+                return serverMessage;
+              }
+              return m;
+            }),
+          }));
+
+          if (!replaced) {
+            const firstPage = nextPages[0]!;
+            nextPages[0] = {
+              ...firstPage,
+              items: [...firstPage.items, serverMessage],
+            };
+          }
 
           return {
             ...oldData,
-            pages: oldData.pages.map((page) => ({
-              ...page,
-              items: page.items.map((m) =>
-                m.clientMsgId === variables.clientMsgId ? serverMessage : m,
-              ),
-            })),
+            pages: nextPages,
           };
         },
       );
+
+      // Đồng bộ lastMessage ở danh sách hội thoại ngay lập tức cho người gửi
+      queryClient.setQueryData<Conversation[]>(queryKeys.conversations.list(), (oldList) => {
+        if (!oldList) return oldList;
+        const idx = oldList.findIndex((c) => c.id === conversationId);
+        if (idx === -1) return oldList;
+        const target = oldList[idx]!;
+        const updated: Conversation = {
+          ...target,
+          lastMessage: {
+            id: serverMessage.id,
+            senderId: serverMessage.senderId,
+            senderName: serverMessage.senderName,
+            content: serverMessage.content,
+            type: serverMessage.type,
+            createdAt: serverMessage.createdAt,
+            status: serverMessage.status,
+          },
+          updatedAt: serverMessage.createdAt,
+        };
+        const nextList = [...oldList];
+        nextList.splice(idx, 1);
+        return [updated, ...nextList];
+      });
     },
 
     onError: (_err, variables) => {

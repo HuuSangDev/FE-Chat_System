@@ -14,6 +14,7 @@ export const ThreadLink: React.FC<ThreadLinkProps> = ({ count, onClick }) => {
 
   return (
     <button
+      type="button"
       onClick={(e) => {
         e.stopPropagation();
         onClick();
@@ -21,7 +22,7 @@ export const ThreadLink: React.FC<ThreadLinkProps> = ({ count, onClick }) => {
       className="inline-flex items-center gap-1.5 mt-1 text-xs font-semibold text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
     >
       <CornerDownRight className="h-3.5 w-3.5" />
-      <span>{t('chat.replies', { count, defaultValue: `${count} phản hồi` })}</span>
+      <span>{t('chat.viewReplies', { count, defaultValue: `Xem ${count} trả lời` })}</span>
     </button>
   );
 };

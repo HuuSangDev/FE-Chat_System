@@ -18,6 +18,7 @@ export const ConversationRoute: React.FC = () => {
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
+    typingUsers,
   } = useChatPageHooks();
 
   useDocumentTitle(activeConversation?.title ?? 'Đang trò chuyện');
@@ -54,7 +55,11 @@ export const ConversationRoute: React.FC = () => {
         isLoading={isLoadingMessages}
         hasMore={hasNextPage}
         onLoadMore={() => void fetchNextPage()}
+        onFetchMore={() => fetchNextPage()}
         isLoadingMore={isFetchingNextPage}
+        typingUsers={typingUsers}
+        conversationType={activeConversation?.type}
+        myRole={activeConversation?.myRole}
       />
 
       <Composer conversationId={conversationId} />

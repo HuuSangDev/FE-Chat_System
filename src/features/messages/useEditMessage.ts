@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { messagesApi } from './messages.api';
 import { queryKeys } from '../../lib/queryKeys';
 import { useDraftStore } from '../../stores/draftStore';
+import { normalizeError } from '../../services/http/error';
 import type { CursorPaginatedResponse } from '../../types/api.types';
 import type { Message } from '../../types/message.types';
 
@@ -34,8 +35,13 @@ export function useEditMessage(conversationId: string) {
       toast.success('Đã cập nhật tin nhắn');
     },
 
-    onError: () => {
-      toast.error('Không thể sửa tin nhắn');
+    onError: (err) => {
+      const normalized = normalizeError(err);
+      if (normalized.status === 422 || normalized.code === 1020) {
+        toast.error('Đã hết thời hạn chỉnh sửa tin nhắn');
+        return;
+      }
+      toast.error(normalized.message || 'Không thể sửa tin nhắn');
     },
   });
 }
