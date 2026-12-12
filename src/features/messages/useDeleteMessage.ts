@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-
 import { toast } from 'sonner';
 import { messagesApi } from './messages.api';
 import { queryKeys } from '../../lib/queryKeys';
+import { normalizeError } from '../../services/http/error';
 import type { CursorPaginatedResponse } from '../../types/api.types';
 import type { Message } from '../../types/message.types';
 
@@ -48,8 +49,13 @@ export function useDeleteMessage(conversationId: string) {
       toast.success(scope === 'all' ? 'Đã thu hồi tin nhắn cho mọi người' : 'Đã xóa tin nhắn');
     },
 
-    onError: () => {
-      toast.error('Không thể xóa tin nhắn');
+    onError: (err) => {
+      const normalized = normalizeError(err);
+      if (normalized.status === 422 || normalized.code === 1023) {
+        toast.error('Đã hết thời hạn thu hồi tin nhắn');
+        return;
+      }
+      toast.error(normalized.message || 'Không thể xóa tin nhắn');
     },
   });
 }

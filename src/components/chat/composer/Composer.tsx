@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Plus, Smile, Sticker, Mic, Send, X, Loader2 } from 'lucide-react';
+import { Plus, Smile, Sticker, Mic, Send, X, Loader2, CornerDownRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../ui';
 import { EditMessageBar } from './EditMessageBar';
@@ -39,6 +39,8 @@ export const Composer: React.FC<ComposerProps> = ({ conversationId }) => {
 
   const editingMessage = useDraftStore((s) => s.editingMessage);
   const setEditingMessage = useDraftStore((s) => s.setEditingMessage);
+  const replyingToMessage = useDraftStore((s) => s.replyingToMessage);
+  const setReplyingToMessage = useDraftStore((s) => s.setReplyingToMessage);
   const getDraft = useDraftStore((s) => s.getDraft);
   const setDraft = useDraftStore((s) => s.setDraft);
 
@@ -51,6 +53,12 @@ export const Composer: React.FC<ComposerProps> = ({ conversationId }) => {
       setContent(getDraft(conversationId));
     }
   }, [conversationId, editingMessage, getDraft]);
+
+  useEffect(() => {
+    if (replyingToMessage) {
+      textareaRef.current?.focus();
+    }
+  }, [replyingToMessage]);
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const text = e.target.value;
@@ -84,11 +92,13 @@ export const Composer: React.FC<ComposerProps> = ({ conversationId }) => {
         : pendingAttachments.length > 0
         ? 'document'
         : 'text',
+      replyToMessageId: replyingToMessage?.id,
       attachments: pendingAttachments,
     });
 
     setContent('');
     setPendingAttachments([]);
+    setReplyingToMessage(null);
     setDraft(conversationId, '');
     sendTyping(false);
   };
@@ -144,6 +154,31 @@ export const Composer: React.FC<ComposerProps> = ({ conversationId }) => {
         }}
         onConfirm={handleSend}
       />
+
+      {/* Reply chip preview bar */}
+      {replyingToMessage && !editingMessage && (
+        <div className="flex items-center justify-between border-t border-slate-200 bg-primary-50/70 px-4 py-2 text-xs dark:border-slate-800 dark:bg-primary-950/30">
+          <div className="flex items-center gap-2 overflow-hidden">
+            <CornerDownRight className="h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400" />
+            <div className="flex flex-col overflow-hidden">
+              <span className="font-semibold text-primary-800 dark:text-primary-300">
+                Đang trả lời {replyingToMessage.senderName || 'tin nhắn'}
+              </span>
+              <span className="truncate text-slate-600 dark:text-slate-400">
+                {replyingToMessage.content || `[${replyingToMessage.type.toUpperCase()}]`}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReplyingToMessage(null)}
+            aria-label="Hủy trả lời"
+            className="ml-3 shrink-0 rounded-full p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Voice Recorder UI */}
       {isRecording ? (

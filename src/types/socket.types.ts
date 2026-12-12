@@ -1,7 +1,11 @@
 import type { Message, MessageStatus, Reaction } from './message.types';
 import type { UserStatus } from './user.types';
 import type { CallType } from './call.types';
-import type { ConversationDetailResponse, DeleteConversationResponse } from './conversation.types';
+import type {
+  ConversationDetailResponse,
+  ConversationMemberResponse,
+  DeleteConversationResponse,
+} from './conversation.types';
 
 export type SocketEventType =
   | 'MESSAGE_NEW'
@@ -14,6 +18,10 @@ export type SocketEventType =
   | 'UNREAD_UPDATED'
   | 'CONVERSATION_UPDATED'
   | 'CONVERSATION_DISBANDED'
+  | 'MEMBER_ADDED'
+  | 'MEMBER_REMOVED'
+  | 'MEMBER_UPDATED'
+  | 'MESSAGE_READ'
   | 'CALL_INCOMING'
   | 'CALL_ACCEPTED'
   | 'CALL_REJECTED'
@@ -64,6 +72,7 @@ export interface TypingEvent extends BaseSocketPayload {
   conversationId: string;
   userId: string;
   userName: string;
+  userAvatar?: string;
   isTyping: boolean;
 }
 
@@ -90,6 +99,46 @@ export interface ConversationDisbandedEvent extends BaseSocketPayload {
   type: 'CONVERSATION_DISBANDED';
   conversationId: string;
   payload: DeleteConversationResponse;
+}
+
+export interface MemberAddedEvent extends BaseSocketPayload {
+  type: 'MEMBER_ADDED';
+  event?: string;
+  conversationId: string;
+  addedBy: string;
+  added: ConversationMemberResponse[];
+  totalMembers: number;
+}
+
+export interface MemberRemovedEvent extends BaseSocketPayload {
+  type: 'MEMBER_REMOVED';
+  event?: string;
+  conversationId: string;
+  removedUserId: string;
+  removedBy: string;
+  reason: 'REMOVED' | 'LEFT' | string;
+  newOwnerId?: string;
+  totalMembers: number;
+}
+
+export interface MemberUpdatedEvent extends BaseSocketPayload {
+  type: 'MEMBER_UPDATED';
+  event?: string;
+  conversationId: string;
+  userId: string;
+  role: 'OWNER' | 'ADMIN' | 'MEMBER';
+  previousOwnerId?: string;
+  previousOwnerRole?: 'OWNER' | 'ADMIN' | 'MEMBER';
+  updatedBy: string;
+}
+
+export interface MessageReadEvent extends BaseSocketPayload {
+  type: 'MESSAGE_READ';
+  event?: string;
+  conversationId: string;
+  userId: string;
+  lastReadSeq: number;
+  unreadCount: number;
 }
 
 export interface CallIncomingEvent extends BaseSocketPayload {
@@ -119,5 +168,9 @@ export type SocketEvent =
   | UnreadUpdatedEvent
   | ConversationUpdatedEvent
   | ConversationDisbandedEvent
+  | MemberAddedEvent
+  | MemberRemovedEvent
+  | MemberUpdatedEvent
+  | MessageReadEvent
   | CallIncomingEvent
   | CallEndedEvent;

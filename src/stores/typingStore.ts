@@ -1,14 +1,19 @@
 import { create } from 'zustand';
 
-interface TypingUser {
+export interface TypingUser {
   userId: string;
   userName: string;
+  userAvatar?: string;
   timestamp: number;
 }
 
 interface TypingState {
   typingMap: Record<string, TypingUser[]>; // conversationId -> TypingUser[]
-  setUserTyping: (conversationId: string, user: { userId: string; userName: string }, isTyping: boolean) => void;
+  setUserTyping: (
+    conversationId: string,
+    user: { userId: string; userName: string; userAvatar?: string },
+    isTyping: boolean,
+  ) => void;
   cleanExpiredTyping: () => void;
 }
 
@@ -21,11 +26,18 @@ export const useTypingStore = create<TypingState>((set) => ({
       let updatedList: TypingUser[];
 
       if (isTyping) {
-        // Add or update timestamp
+        // Add or update timestamp + latest user info
         const exists = currentList.find((u) => u.userId === user.userId);
         if (exists) {
           updatedList = currentList.map((u) =>
-            u.userId === user.userId ? { ...u, timestamp: Date.now() } : u,
+            u.userId === user.userId
+              ? {
+                  ...u,
+                  userName: user.userName || u.userName,
+                  userAvatar: user.userAvatar ?? u.userAvatar,
+                  timestamp: Date.now(),
+                }
+              : u,
           );
         } else {
           updatedList = [...currentList, { ...user, timestamp: Date.now() }];
